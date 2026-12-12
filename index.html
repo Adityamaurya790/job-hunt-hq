@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job hunt HQ</title>
+<meta name="description" content="A personal job-search portal that tracks job applications on a status board, keeps resume versions and maps skills against target roles. You add, edit and move applications between stages, see follow-ups that are due, and log which resume went where. It looks like a survey map with a magenta route, in the spirit of a Kanban board or a job application tracker like Huntr or Teal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123441);--ink:light-dark(#13242e,#e8f1f3);--mute:light-dark(#4d6470,#9fb6bf);--line:light-dark(#d9d6c4,#24414d);--card:light-dark(#ffffff,#132a35);--brown:light-dark(#a8551b,#e39a5f);--mag:light-dark(#d6127e,#ff4fa8);--ok:light-dark(#1d7a4c,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;padding:0 14px;font-weight:600}
+button.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);border-bottom:2px solid var(--brown)}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding:22px 0 14px}
+.top h1{font-size:clamp(32px,5vw,48px)}
+.top p{margin:4px 0 0;color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px}
+.stat b{display:block;font-size:34px;font-weight:800;line-height:1}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.hot b{color:var(--mag)}
+nav{display:flex;gap:6px;padding-bottom:12px;overflow-x:auto}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;padding:10px 16px;border-radius:999px;border:1.5px solid transparent}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+#note{font-size:13px;color:var(--mute);padding:6px 0 0}
+</style>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Job hunt HQ</h1><p>Applications, resumes and skills on one route map</p></div>
+   <div class="stats" id="stats">
+    <div class="stat"><b id="sTotal">–</b><span>Applications</span></div>
+    <div class="stat"><b id="sLive">–</b><span>In progress</span></div>
+    <div class="stat"><b id="sInt">–</b><span>Interviews</span></div>
+    <div class="stat hot"><b id="sDue">–</b><span>Follow-ups due</span></div>
+   </div>
+  </div>
+  <nav aria-label="Sections">
+   <a href="#home">Dashboard</a><a href="#board">Board</a><a href="#roles">By role</a><a href="#resumes">Resumes</a><a href="#skills">Skills</a><a href="#tips">Suggestions</a>
+  </nav>
+ </div>
+</header>
+<div class="wrap" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-top:8px"><div id="note"></div><div style="display:flex;gap:8px"><button id="exp" type="button">Export backup</button><label style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:10px;cursor:pointer;color:var(--ink);font-size:16px">Import<input id="impF" type="file" accept="application/json,.json" style="display:none"></label></div></div>
+
+<style>
+.view{padding:18px 0 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar input{max-width:320px}
+.bar select{width:auto}
+.bar .sp{flex:1}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
+.col{scroll-snap-align:start;background:light-dark(#f2f0e2,#0f2530);border-radius:14px;padding:10px;border-top:4px solid var(--c,var(--brown))}
+.col h3{font-size:15px;display:flex;justify-content:space-between;padding:4px 4px 10px}
+.col h3 span{color:var(--mute);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.card .co{font-weight:800}
+.card .ro{font-size:14px}
+.card .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mute);margin-top:4px}
+.due{color:var(--mag);font-weight:600}
+.card .acts{display:flex;gap:6px;margin-top:8px}
+.card .acts button{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+.empty{color:var(--mute);font-size:14px;padding:6px 4px}
+</style>
+<main class="wrap">
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font-size:44px;font-weight:800;line-height:1}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.m b{color:var(--mag)}.kpi.g b{color:var(--ok)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.y{color:var(--ok);font-weight:700}.n{color:var(--mag);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{min-height:40px;border-radius:999px;border-width:1px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<section class="view" id="home" hidden>
+ <div class="bar"><h2 style="font-size:28px">Dashboard</h2><span class="sp"></span><button class="pri" id="addApp2">Add application</button></div>
+ <div class="kpis">
+  <div class="kpi"><b id="kTot">–</b><span>Total applied</span></div>
+  <div class="kpi g"><b id="kAck">–</b><span>Confirmation email received</span></div>
+  <div class="kpi m"><b id="kNoAck">–</b><span>No confirmation yet</span></div>
+  <div class="kpi"><b id="kInt">–</b><span>Recruiter call or interview</span></div>
+  <div class="kpi m"><b id="kDue">–</b><span>Follow-ups due</span></div>
+ </div>
+ <h3 style="font-size:20px;margin:6px 0 10px">Where you've applied</h3>
+ <table class="stack"><thead><tr><th>Company</th><th>Role</th><th>Applied</th><th>Submitted</th><th>Confirmation</th><th>Status</th></tr></thead><tbody id="homeRows"></tbody></table>
+</section>
+
+<section class="view" id="roles" hidden>
+ <div class="bar"><h2 style="font-size:28px">By role</h2>
+  <select id="roleSel" aria-label="Choose a role"></select>
+ </div>
+ <div class="chips" id="trackChips"></div>
+ <table class="stack"><thead><tr><th>Company</th><th>Role</th><th>Work type</th><th>Applied</th><th>Confirmation</th><th>Status</th></tr></thead><tbody id="roleRows"></tbody></table>
+</section>
+
+<section class="view" id="board" hidden>
+ <div class="bar">
+  <input id="q" type="search" placeholder="Search company, role or notes" aria-label="Search applications">
+  <select id="fTrack" aria-label="Filter by track"><option value="">All tracks</option><option>IAM</option><option>Data Eng</option></select>
+  <select id="fType" aria-label="Filter by work type"><option value="">Any work type</option><option>Remote</option><option>Hybrid</option><option>On-site</option></select>
+  <span class="sp"></span>
+  <button class="pri" id="addApp">Add application</button>
+ </div>
+ <div class="board" id="cols"></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box h3{font-size:18px}
+.box p{margin:6px 0;font-size:14px;color:var(--mute)}
+.used{font-size:14px}
+.used b{color:var(--mag)}
+.lvl{display:flex;gap:3px;margin:6px 0}
+.lvl i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.lvl i.on{background:var(--brown)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.tag.gap{border-color:var(--mag);color:var(--mag)}
+.tag.have{border-color:var(--ok);color:var(--ok)}
+.sk{display:flex;justify-content:space-between;gap:8px;align-items:start}
+</style>
+<section class="view" id="resumes" hidden>
+ <div class="bar"><h2 style="font-size:28px">Resume versions</h2><span class="sp"></span><button class="pri" id="addRes">Add resume</button></div>
+ <div class="grid" id="resList"></div>
+</section>
+
+<section class="view" id="skills" hidden>
+ <div class="bar">
+  <h2 style="font-size:28px">Skills map</h2>
+  <select id="fSk" aria-label="Filter skills by track"><option value="">All tracks</option><option>IAM</option><option>Data Eng</option></select>
+  <span class="sp"></span><button class="pri" id="addSk">Add skill</button>
+ </div>
+ <p id="skSum" style="margin:0 0 12px;color:var(--mute)"></p>
+ <div class="grid" id="skList"></div>
+</section>
+
+<style>
+.tips{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.tip{border-left:4px solid var(--mag);background:var(--card);padding:12px 14px;border-radius:0 12px 12px 0}
+.tip h3{font-size:17px;margin-bottom:4px}
+.tip p{margin:0;font-size:15px}
+</style>
+<section class="view" id="tips" hidden>
+ <h2 style="font-size:28px;margin-bottom:6px">Suggestions</h2>
+ <p style="margin:0 0 14px;color:var(--mute)">Worked out from what is on your board and skills map right now.</p>
+ <div class="tips" id="tipList"></div>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0 / .45)}
+dialog form{padding:18px;display:grid;gap:10px}
+dialog h2{font-size:24px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.row .del{border-color:var(--mag);color:var(--mag)}
+</style>
+<dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
+
+<script>
+{
+const ST=[["Applied","#a8551b"],["Viewed","#2d7fa3"],["Recruiter call","#7a5cc2"],["Interview","#d6127e"],["Offer","#1d7a4c"],["Rejected","#7d8a90"],["No response","#7d8a90"],["Withdrawn","#7d8a90"]];
+const S={apps:{},resumes:{},skills:{}};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const pd=s=>{if(!s)return null;const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const fmt=s=>{const d=pd(s);return d?d.toLocaleDateString(undefined,{day:"numeric",month:"short"}):""};
+const days=s=>{const d=pd(s);return d?Math.round((today()-d)/864e5):null};
+const live=a=>!["Rejected","Withdrawn","Offer"].includes(a.status);
+const fu=a=>a.followUp||(a.applied?iso(new Date(pd(a.applied).getTime()+7*864e5)):"");
+const isDue=a=>live(a)&&["Applied","Viewed","No response"].includes(a.status)&&fu(a)&&pd(fu(a))<=today();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function stats(){const a=Object.values(S.apps);
+ $("#sTotal").textContent=a.length;$("#sLive").textContent=a.filter(live).length;
+ $("#sInt").textContent=a.filter(x=>["Interview","Offer"].includes(x.status)).length;$("#sDue").textContent=a.filter(isDue).length}
+
+function board(){const q=$("#q").value.toLowerCase(),t=$("#fTrack").value,w=$("#fType").value;
+ const a=Object.values(S.apps).filter(x=>(!t||x.track===t)&&(!w||x.workType===w)&&(!q||[x.company,x.role,x.notes,x.location].join(" ").toLowerCase().includes(q)));
+ $("#cols").innerHTML=ST.map(([s,c])=>{const items=a.filter(x=>(x.status||"Applied")===s).sort((p,r)=>(r.applied||"").localeCompare(p.applied||""));
+  if(!items.length&&["Withdrawn"].includes(s))return"";
+  return `<div class="col" style="--c:${c}"><h3>${s}<span>${items.length}</span></h3>${items.length?items.map(x=>{const d=days(x.applied);
+   return `<div class="card"><div class="co">${esc(x.company)}</div><div class="ro">${esc(x.role)}</div>
+   <div class="meta">${x.workType?`<span>${esc(x.workType)}</span>`:""}${x.location?`<span>${esc(x.location)}</span>`:""}${x.track?`<span>${esc(x.track)}</span>`:""}${d!=null?`<span>${d===0?"today":d+"d ago"}</span>`:""}</div>
+   ${isDue(x)?`<div class="meta due">Follow up (was due ${esc(fmt(fu(x)))})</div>`:fu(x)&&live(x)?`<div class="meta">Next check ${esc(fmt(fu(x)))}</div>`:""}
+   <div class="acts"><button data-ed="${esc(x.id)}">Open</button>${x.link&&/^https:\/\//.test(x.link)?`<a class="tag" style="align-self:center" href="${esc(x.link)}" target="_blank" rel="noopener">Posting</a>`:""}</div></div>`}).join(""):`<div class="empty">Nothing here</div>`}</div>`}).join("")}
+
+function resumes(){const r=Object.values(S.resumes),a=Object.values(S.apps);
+ $("#resList").innerHTML=r.length?r.map(x=>{const n=a.filter(y=>y.resume===x.name);const int=n.filter(y=>["Recruiter call","Interview","Offer"].includes(y.status)).length;
+  return `<div class="box"><h3>${esc(x.name)}</h3><p>${esc(x.target||"")}</p><p>${esc(x.notes||"")}</p>
+  <div class="used">Sent <b>${n.length}</b> time${n.length===1?"":"s"} · ${int} got a reply</div>
+  ${n.length?`<p>${n.map(y=>esc(y.company)).join(", ")}</p>`:""}<div class="row"><span class="tag">${esc(fmt(x.updated))}</span><button data-er="${esc(x.id)}">Edit</button></div></div>`}).join(""):`<p class="empty">No resumes logged yet.</p>`}
+
+function skills(){const f=$("#fSk").value;const k=Object.values(S.skills).filter(x=>!f||x.track===f||x.track==="Both").sort((p,r)=>(p.status>r.status?1:-1)||(r.level-p.level));
+ const g=k.filter(x=>x.status==="Gap").length,l=k.filter(x=>x.status==="Learning").length;
+ $("#skSum").textContent=k.length?`${k.length} skills · ${k.filter(x=>x.status==="Have").length} have · ${l} learning · ${g} gaps`:"";
+ $("#skList").innerHTML=k.length?k.map(x=>`<div class="box"><div class="sk"><h3>${esc(x.name)}</h3><span class="tag ${x.status==="Gap"?"gap":x.status==="Have"?"have":""}">${esc(x.status)}</span></div>
+  <div class="lvl" aria-label="Level ${+x.level||0} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=x.level?"on":""}"></i>`).join("")}</div>
+  <p>${esc(x.track)}${x.evidence?" · "+esc(x.evidence):""}</p>${x.next?`<p><b style="color:var(--ink)">Next:</b> ${esc(x.next)}</p>`:""}<div class="row"><span></span><button data-es="${esc(x.id)}">Edit</button></div></div>`).join(""):`<p class="empty">No skills mapped yet.</p>`}
+
+function tips(){const a=Object.values(S.apps),k=Object.values(S.skills),t=[];
+ const due=a.filter(isDue);if(due.length)t.push(["Send follow-ups",`${due.map(x=>x.company).join(", ")} ${due.length>1?"are":"is"} past the 7-day mark with no reply. A short, polite note in the same thread works best.`]);
+ const rem=a.filter(x=>x.workType==="Remote").length;if(a.length&&rem/a.length<.4)t.push(["Add more remote roles",`Only ${rem} of ${a.length} applications are remote, but remote with EU/US teams is your first choice. Aim for half your weekly applications there.`]);
+ const wk=a.filter(x=>days(x.applied)!=null&&days(x.applied)<7).length;t.push(["Keep a weekly pace",`${wk} application${wk===1?"":"s"} in the last 7 days. 8–10 tailored applications a week is a steady target while you are employed.`]);
+ const gaps=k.filter(x=>x.status==="Gap");if(gaps.length)t.push(["Close the top gaps",`Start with ${gaps.slice(0,3).map(x=>x.name).join(", ")}. Each one shows up repeatedly in the roles you are applying for.`]);
+ const de=a.filter(x=>x.track==="Data Eng").length;if(!de)t.push(["Start the Data Engineering track","No Data Engineering applications yet. Build one portfolio project (SQL + Python + Airflow) first, then apply to junior roles."]);
+ const rs=Object.values(S.resumes);if(rs.length<2)t.push(["Keep two resumes","One for IAM roles and one for Data Engineering, so each reads as a clear fit."]);
+ t.push(["Reach people, not just portals","For each strong role, message one recruiter or team member on LinkedIn the same day you apply. Referrals get read first."]);
+ $("#tipList").innerHTML=t.map(([h,p])=>`<div class="tip"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("")}
+
+const ackOk=a=>a.ack==="Yes"||a.ack==="Auto-reply";
+const ackTxt=a=>a.ack==="Yes"?'<span class="y">Received</span>':a.ack==="Auto-reply"?'<span class="y">Auto-reply</span>':'<span class="n">Not yet</span>';
+const rowBtn=a=>`<button data-ed="${esc(a.id)}" style="min-height:36px;border-width:1px">${esc(a.company)}</button>`;
+function home(){const a=Object.values(S.apps).sort((p,r)=>(r.applied||"").localeCompare(p.applied||""));
+ $("#kTot").textContent=a.length;$("#kAck").textContent=a.filter(ackOk).length;$("#kNoAck").textContent=a.filter(x=>!ackOk(x)).length;
+ $("#kInt").textContent=a.filter(x=>["Recruiter call","Interview","Offer"].includes(x.status)).length;$("#kDue").textContent=a.filter(isDue).length;
+ $("#homeRows").innerHTML=a.length?a.map(x=>`<tr><td>${rowBtn(x)}</td><td>${esc(x.role)}</td><td>${esc(fmt(x.applied))}</td><td class="y">Yes</td><td>${ackTxt(x)}</td><td>${esc(x.status||"Applied")}${isDue(x)?' <span class="due">· follow up</span>':""}</td></tr>`).join(""):`<tr><td colspan="6" class="empty">No applications yet — add your first one.</td></tr>`}
+let trk="";
+function roles(){const a=Object.values(S.apps);const sel=$("#roleSel"),cur=sel.value;
+ const rs=[...new Set(a.map(x=>x.role).filter(Boolean))].sort();
+ sel.innerHTML=`<option value="">All roles (${a.length})</option>`+rs.map(r=>`<option value="${esc(r)}"${r===cur?" selected":""}>${esc(r)} (${a.filter(x=>x.role===r).length})</option>`).join("");
+ $("#trackChips").innerHTML=["","IAM","Data Eng"].map(t=>`<button data-trk="${t}" aria-pressed="${trk===t}">${t||"All tracks"} (${a.filter(x=>!t||x.track===t).length})</button>`).join("");
+ const f=a.filter(x=>(!sel.value||x.role===sel.value)&&(!trk||x.track===trk));
+ $("#roleRows").innerHTML=f.length?f.map(x=>`<tr><td>${rowBtn(x)}</td><td>${esc(x.role)}</td><td>${esc(x.workType||"")}</td><td>${esc(fmt(x.applied))}</td><td>${ackTxt(x)}</td><td>${esc(x.status||"Applied")}</td></tr>`).join(""):`<tr><td colspan="6" class="empty">No applications for this role.</td></tr>`}
+function all(){stats();home();roles();board();resumes();skills();tips()}
+
+const F={
+ apps:[["company","Company"],["role","Role"],["location","Location"],["workType","Work type",["Remote","Hybrid","On-site"]],["track","Track",["IAM","Data Eng"]],["status","Status",ST.map(s=>s[0])],["ack","Confirmation email",["No","Yes","Auto-reply"]],["applied","Date applied","date"],["followUp","Next check (blank = +7 days)","date"],["salary","Salary asked"],["resume","Resume used","res"],["link","Posting link (https://)"],["contact","Recruiter / contact"],["notes","Notes","area"]],
+ resumes:[["name","File name"],["target","Target role"],["updated","Last updated","date"],["notes","What changed","area"]],
+ skills:[["name","Skill"],["track","Track",["IAM","Data Eng","Both"]],["status","Status",["Have","Learning","Gap"]],["level","Level (1–5)",["1","2","3","4","5"]],["evidence","Proof (job, project, cert)"],["next","Next step"]]};
+const TT={apps:"application",resumes:"resume",skills:"skill"};
+
+function open(kind,id){const x=id?S[kind][id]:{status:"Applied",applied:iso(today()),track:"IAM",level:"1",updated:iso(today())};
+ $("#frm").innerHTML=`<h2>${id?"Edit":"Add"} ${TT[kind]}</h2><div class="two">${F[kind].map(([k,l,o])=>{const v=esc(x[k]??"");
+  const inp=o==="area"?`<textarea name="${k}" rows="3">${v}</textarea>`:o==="date"?`<input type="date" name="${k}" value="${v}">`:o==="res"?`<input name="${k}" value="${v}" list="resL">`:Array.isArray(o)?`<select name="${k}">${o.map(z=>`<option${String(x[k])===z?" selected":""}>${z}</option>`).join("")}</select>`:`<input name="${k}" value="${v}"${k==="company"||k==="name"?" required":""}>`;
+  return `<label${o==="area"?' style="grid-column:1/-1"':""}>${l}${inp}</label>`}).join("")}</div>
+  <datalist id="resL">${Object.values(S.resumes).map(r=>`<option value="${esc(r.name)}">`).join("")}</datalist>
+  <div class="row">${id?`<button type="button" class="del" id="del">Delete</button>`:"<span></span>"}<span style="display:flex;gap:8px"><button type="button" id="cx">Cancel</button><button class="pri" value="ok">Save</button></span></div>`;
+ $("#cx").onclick=()=>$("#dlg").close();
+ if(id)$("#del").onclick=async()=>{if($("#del").dataset.sure){await remove(kind,id);$("#dlg").close()}else{$("#del").dataset.sure=1;$("#del").textContent="Tap again to delete"}};
+ $("#frm").onsubmit=async e=>{e.preventDefault();const o={...x,id:id||uid()};new FormData($("#frm")).forEach((v,k)=>o[k]=String(v).trim());if(kind==="skills")o.level=+o.level;await save(kind,o);$("#dlg").close()};
+ $("#dlg").showModal()}
+
+async function save(kind,o){S[kind][o.id]=o;persist();all()}
+async function remove(kind,id){delete S[kind][id];persist();all()}
+function note(t){$("#note").textContent=t}
+
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.trk!==undefined){trk=b.dataset.trk;roles();return}
+ if(b.dataset.ed)open("apps",b.dataset.ed);if(b.dataset.er)open("resumes",b.dataset.er);if(b.dataset.es)open("skills",b.dataset.es)});
+$("#addApp").onclick=()=>open("apps");$("#addApp2").onclick=()=>open("apps");$("#roleSel").addEventListener("input",roles);$("#addRes").onclick=()=>open("resumes");$("#addSk").onclick=()=>open("skills");
+["#q","#fTrack","#fType"].forEach(s=>$(s).addEventListener("input",board));$("#fSk").addEventListener("input",skills);
+
+function route(){const v=["home","roles","board","resumes","skills","tips"],h=location.hash.slice(1),cur=v.includes(h)?h:"home";
+ v.forEach(n=>{$("#"+n).hidden=n!==cur});
+ document.querySelectorAll("nav a").forEach(a=>{if(a.getAttribute("href")==="#"+cur)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")})}
+addEventListener("hashchange",route);route();all();
+
+const KEY="jobhq-v1";
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){note("Your browser blocked saving. Use Export to keep a copy.")}}
+try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v){for(const k of ["apps","resumes","skills"])S[k]=v[k]||{}}}catch(e){}
+note("Saved in this browser only. Use Export to back up or move your data.");all();
+$("#exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="job-hunt-hq-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$("#impF").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());for(const k of ["apps","resumes","skills"])S[k]=v[k]&&typeof v[k]==="object"?v[k]:{};persist();all();note("Backup imported.")}catch(err){note("That file is not a valid backup.")}e.target.value=""};
+}
+</script>
+</body>
+</html>
