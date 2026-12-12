@@ -22,6 +22,7 @@ input,select,textarea{font-size:16px;min-height:44px;border:1.5px solid var(--li
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore-compat.js"></script>
@@ -54,7 +55,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
     <div class="stat hot"><b id="sDue">–</b><span>Follow-ups due</span></div>
    </div>
   </div>
-  <div id="acct" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-bottom:10px"><button class="pri" id="signIn" type="button">Sign in with Google</button><span id="who" style="font-weight:600"></span><button id="signOut" type="button" hidden>Sign out</button></div>
+  <div id="acct" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-bottom:10px"><div id="gsiBtn"></div><button class="pri" id="signIn" type="button" hidden>Sign in with Google</button><span id="who" style="font-weight:600"></span><button id="signOut" type="button" hidden>Sign out</button></div>
   <nav aria-label="Sections">
    <a href="#home">Dashboard</a><a href="#board">Board</a><a href="#roles">By role</a><a href="#resumes">Resumes</a><a href="#skills">Skills</a><a href="#tips">Suggestions</a>
   </nav>
@@ -302,10 +303,15 @@ $("#signIn").onclick=async()=>{if(!hasFb)return;const pr=new firebase.auth.Googl
   if(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request")return;
   note("Popup sign-in did not work ("+(e.code||e.message)+"). Trying full-page sign-in…");
   try{await auth.signInWithRedirect(pr)}catch(e2){console.error("redirect",e2);note("Sign-in did not complete: "+(e2.code||e2.message))}}};
+const CID="830950892155-74l66odu8ej85k5ma0b9ecbcvjd8pstf.apps.googleusercontent.com";let gsiTries=0;
+function initGsi(){if(!hasFb)return;if(!(window.google&&google.accounts&&google.accounts.id)){if(++gsiTries<40)return setTimeout(initGsi,250);$("#signIn").hidden=!!user;return}
+ google.accounts.id.initialize({client_id:CID,auto_select:false,cancel_on_tap_outside:true,callback:async r=>{try{note("Signing you in…");await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.credential))}catch(e){console.error("gsi",e);note("Sign-in did not complete: "+(e.code||e.message))}}});
+ google.accounts.id.renderButton($("#gsiBtn"),{theme:"filled_blue",size:"large",text:"signin_with",shape:"pill"});$("#gsiBtn").hidden=!!user}
+initGsi();
 if(hasFb)auth.getRedirectResult().catch(e=>{console.error("redirectResult",e);note("Sign-in did not complete: "+(e.code||e.message))});
-$("#signOut").onclick=()=>auth&&auth.signOut();
+$("#signOut").onclick=()=>{try{window.google&&google.accounts&&google.accounts.id.disableAutoSelect()}catch(e){}auth&&auth.signOut()};
 if(hasFb)auth.onAuthStateChanged(async u=>{unsubs.forEach(f=>f());unsubs=[];user=u;
- $("#signIn").hidden=!!u;$("#signOut").hidden=!u;$("#who").textContent=u?("Signed in as "+(u.displayName||u.email)):"";
+ $("#signIn").hidden=true;$("#gsiBtn").hidden=!!u;$("#signOut").hidden=!u;$("#who").textContent=u?("Signed in as "+(u.displayName||u.email)):"";
  if(!u){loadLocal();note("Signed out — showing data saved in this browser.");return}
  for(const k of KINDS)S[k]={};all();note("Loading your dashboard…");
  const loc=local();const locCount=loc?KINDS.reduce((n,k)=>n+Object.keys(loc[k]||{}).length,0):0;let first=true;
