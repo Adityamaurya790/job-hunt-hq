@@ -22,6 +22,10 @@ input,select,textarea{font-size:16px;min-height:44px;border:1.5px solid var(--li
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 
@@ -50,6 +54,7 @@ nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
     <div class="stat hot"><b id="sDue">–</b><span>Follow-ups due</span></div>
    </div>
   </div>
+  <div id="acct" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-bottom:10px"><button class="pri" id="signIn" type="button">Sign in with Google</button><span id="who" style="font-weight:600"></span><button id="signOut" type="button" hidden>Sign out</button></div>
   <nav aria-label="Sections">
    <a href="#home">Dashboard</a><a href="#board">Board</a><a href="#roles">By role</a><a href="#resumes">Resumes</a><a href="#skills">Skills</a><a href="#tips">Suggestions</a>
   </nav>
@@ -265,8 +270,8 @@ function open(kind,id){const x=id?S[kind][id]:{status:"Applied",applied:iso(toda
  $("#frm").onsubmit=async e=>{e.preventDefault();const o={...x,id:id||uid()};new FormData($("#frm")).forEach((v,k)=>o[k]=String(v).trim());if(kind==="skills")o.level=+o.level;await save(kind,o);$("#dlg").close()};
  $("#dlg").showModal()}
 
-async function save(kind,o){S[kind][o.id]=o;persist();all()}
-async function remove(kind,id){delete S[kind][id];persist();all()}
+async function save(kind,o){S[kind][o.id]=o;persist();all();await cloudSave(kind,o)}
+async function remove(kind,id){delete S[kind][id];persist();all();await cloudDel(kind,id)}
 function note(t){$("#note").textContent=t}
 
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
@@ -280,12 +285,32 @@ function route(){const v=["home","roles","board","resumes","skills","tips"],h=lo
  document.querySelectorAll("nav a").forEach(a=>{if(a.getAttribute("href")==="#"+cur)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")})}
 addEventListener("hashchange",route);route();all();
 
-const KEY="jobhq-v1";
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){note("Your browser blocked saving. Use Export to keep a copy.")}}
-try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v){for(const k of ["apps","resumes","skills"])S[k]=v[k]||{}}}catch(e){}
-note("Saved in this browser only. Use Export to back up or move your data.");all();
+const KEY="jobhq-v1";const KINDS=["apps","resumes","skills"];
+const hasFb=typeof firebase!=="undefined";const fb=hasFb?firebase.initializeApp({apiKey:"AIzaSyDQTSB_6RDfqqis49r1Ppnw-hNyWNvzEt4",authDomain:"job-hunt-hq-407af.firebaseapp.com",projectId:"job-hunt-hq-407af",storageBucket:"job-hunt-hq-407af.firebasestorage.app",messagingSenderId:"830950892155",appId:"1:830950892155:web:e0c12f850ffc15c6f7f8de"}):null;
+const auth=hasFb?firebase.auth():null,fs=hasFb?firebase.firestore():null;let user=null,unsubs=[];
+const col=k=>fs.collection("users").doc(user.uid).collection(k);
+function local(){try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}}
+function persist(){if(user)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){note("Your browser blocked saving. Use Export to keep a copy.")}}
+async function cloudSave(kind,o){if(!user)return;try{await col(kind).doc(o.id).set(o)}catch(e){note("Could not save to your account — check your connection.")}}
+async function cloudDel(kind,id){if(!user)return;try{await col(kind).doc(id).delete()}catch(e){note("Could not delete just now.")}}
+async function cloudBulk(data){const batch=fs.batch();let n=0;for(const k of KINDS)for(const o of Object.values(data[k]||{})){if(o&&o.id){batch.set(col(k).doc(String(o.id)),o);n++}}if(n)await batch.commit();return n}
+function loadLocal(){const v=local();for(const k of KINDS)S[k]=(v&&v[k])||{};all()}
+loadLocal();note("Not signed in — data is saved in this browser only. Sign in with Google to keep it in your account on every device.");
+if(!hasFb){$("#signIn").disabled=true;note("Sign-in could not load (check your connection or ad-blocker). Data is saved in this browser only.")}
+$("#signIn").onclick=async()=>{if(!hasFb)return;try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){if(e.code!=="auth/popup-closed-by-user")note("Sign-in did not complete: "+(e.message||e.code))}};
+$("#signOut").onclick=()=>auth&&auth.signOut();
+if(hasFb)auth.onAuthStateChanged(async u=>{unsubs.forEach(f=>f());unsubs=[];user=u;
+ $("#signIn").hidden=!!u;$("#signOut").hidden=!u;$("#who").textContent=u?("Signed in as "+(u.displayName||u.email)):"";
+ if(!u){loadLocal();note("Signed out — showing data saved in this browser.");return}
+ for(const k of KINDS)S[k]={};all();note("Loading your dashboard…");
+ const loc=local();const locCount=loc?KINDS.reduce((n,k)=>n+Object.keys(loc[k]||{}).length,0):0;let first=true;
+ KINDS.forEach(k=>unsubs.push(col(k).onSnapshot(snap=>{const m={};snap.forEach(d=>{m[d.id]={...d.data(),id:d.id}});S[k]=m;all();
+  if(k==="apps"&&first&&!snap.metadata.fromCache){first=false;const empty=snap.empty;
+   note(empty&&locCount?"":"Your data is saved to your Google account.");
+   if(empty&&locCount){const b=document.createElement("button");b.textContent=`Move ${locCount} item(s) from this browser into my account`;b.className="pri";b.style.marginLeft="8px";b.onclick=async()=>{b.disabled=true;const n=await cloudBulk(loc);note(`Moved ${n} item(s) into your account.`)};$("#note").append("This browser has data that isn't in your account yet.",b)}}
+ },e=>note("Could not load your data: "+e.message))))});
 $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="job-hunt-hq-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
-$("#impF").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());for(const k of ["apps","resumes","skills"])S[k]=v[k]&&typeof v[k]==="object"?v[k]:{};persist();all();note("Backup imported.")}catch(err){note("That file is not a valid backup.")}e.target.value=""};
+$("#impF").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(user){const n=await cloudBulk(v);note(`Imported ${n} item(s) into your account.`)}else{for(const k of ["apps","resumes","skills"])S[k]=v[k]&&typeof v[k]==="object"?v[k]:{};persist();all();note("Backup imported.")}}catch(err){note("That file is not a valid backup.")}e.target.value=""};
 }
 </script>
 </body>
