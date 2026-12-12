@@ -22,9 +22,9 @@ input,select,textarea{font-size:16px;min-height:44px;border:1.5px solid var(--li
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore-compat.js"></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -297,7 +297,12 @@ async function cloudBulk(data){const batch=fs.batch();let n=0;for(const k of KIN
 function loadLocal(){const v=local();for(const k of KINDS)S[k]=(v&&v[k])||{};all()}
 loadLocal();note("Not signed in — data is saved in this browser only. Sign in with Google to keep it in your account on every device.");
 if(!hasFb){$("#signIn").disabled=true;note("Sign-in could not load (check your connection or ad-blocker). Data is saved in this browser only.")}
-$("#signIn").onclick=async()=>{if(!hasFb)return;try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){if(e.code!=="auth/popup-closed-by-user")note("Sign-in did not complete: "+(e.message||e.code))}};
+$("#signIn").onclick=async()=>{if(!hasFb)return;const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});
+ try{await auth.signInWithPopup(pr)}catch(e){console.error("signin",e);
+  if(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request")return;
+  note("Popup sign-in did not work ("+(e.code||e.message)+"). Trying full-page sign-in…");
+  try{await auth.signInWithRedirect(pr)}catch(e2){console.error("redirect",e2);note("Sign-in did not complete: "+(e2.code||e2.message))}}};
+if(hasFb)auth.getRedirectResult().catch(e=>{console.error("redirectResult",e);note("Sign-in did not complete: "+(e.code||e.message))});
 $("#signOut").onclick=()=>auth&&auth.signOut();
 if(hasFb)auth.onAuthStateChanged(async u=>{unsubs.forEach(f=>f());unsubs=[];user=u;
  $("#signIn").hidden=!!u;$("#signOut").hidden=!u;$("#who").textContent=u?("Signed in as "+(u.displayName||u.email)):"";
