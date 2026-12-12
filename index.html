@@ -261,7 +261,7 @@ const F={
  skills:[["name","Skill"],["track","Track",["IAM","Data Eng","Both"]],["status","Status",["Have","Learning","Gap"]],["level","Level (1–5)",["1","2","3","4","5"]],["evidence","Proof (job, project, cert)"],["next","Next step"]]};
 const TT={apps:"application",resumes:"resume",skills:"skill"};
 
-function open(kind,id){const x=id?S[kind][id]:{status:"Applied",applied:iso(today()),track:"IAM",level:"1",updated:iso(today())};
+function openForm(kind,id){const x=id?S[kind][id]:{status:"Applied",applied:iso(today()),track:"IAM",level:"1",updated:iso(today())};
  $("#frm").innerHTML=`<h2>${id?"Edit":"Add"} ${TT[kind]}</h2><div class="two">${F[kind].map(([k,l,o])=>{const v=esc(x[k]??"");
   const inp=o==="area"?`<textarea name="${k}" rows="3">${v}</textarea>`:o==="date"?`<input type="date" name="${k}" value="${v}">`:o==="res"?`<input name="${k}" value="${v}" list="resL">`:Array.isArray(o)?`<select name="${k}">${o.map(z=>`<option${String(x[k])===z?" selected":""}>${z}</option>`).join("")}</select>`:`<input name="${k}" value="${v}"${k==="company"||k==="name"?" required":""}>`;
   return `<label${o==="area"?' style="grid-column:1/-1"':""}>${l}${inp}</label>`}).join("")}</div>
@@ -278,8 +278,8 @@ function note(t){$("#note").textContent=t}
 
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.trk!==undefined){trk=b.dataset.trk;roles();return}
- if(b.dataset.ed)open("apps",b.dataset.ed);if(b.dataset.er)open("resumes",b.dataset.er);if(b.dataset.es)open("skills",b.dataset.es)});
-$("#addApp").onclick=()=>open("apps");$("#addApp2").onclick=()=>open("apps");$("#roleSel").addEventListener("input",roles);$("#addRes").onclick=()=>open("resumes");$("#addSk").onclick=()=>open("skills");
+ if(b.dataset.ed)openForm("apps",b.dataset.ed);if(b.dataset.er)openForm("resumes",b.dataset.er);if(b.dataset.es)openForm("skills",b.dataset.es)});
+$("#addApp").onclick=()=>openForm("apps");$("#addApp2").onclick=()=>openForm("apps");$("#roleSel").addEventListener("input",roles);$("#addRes").onclick=()=>openForm("resumes");$("#addSk").onclick=()=>openForm("skills");
 ["#q","#fTrack","#fType"].forEach(s=>$(s).addEventListener("input",board));$("#fSk").addEventListener("input",skills);
 
 function route(){const v=["home","roles","board","resumes","skills","tips"],h=location.hash.slice(1),cur=v.includes(h)?h:"home";
